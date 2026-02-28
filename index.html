@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2D6A4F">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232D6A4F'/><text x='50' y='68' text-anchor='middle' font-size='55'>🏠</text></svg>">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232D6A4F'/><text x='50' y='68' text-anchor='middle' font-size='55'>🏠</text></svg>">
+<meta name="apple-mobile-web-app-title" content="Haushalt">
+<title>🏠 Anja & Can — Haushalt Tracker</title>
+<script>
+const manifest = {
+  name: "Haushalt Tracker — Anja & Can", short_name: "Haushalt",
+  start_url: "./", display: "standalone", background_color: "#F5EBE0", theme_color: "#2D6A4F",
+  orientation: "portrait",
+  icons: [{ src: "data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='#2D6A4F'/><text x='256' y='350' text-anchor='middle' font-size='280'>🏠</text></svg>"), sizes:"512x512", type:"image/svg+xml", purpose:"any maskable" }]
+};
+const _b=new Blob([JSON.stringify(manifest)],{type:'application/json'});
+const _l=document.createElement('link');_l.rel='manifest';_l.href=URL.createObjectURL(_b);document.head.appendChild(_l);
+</script>
+
+<!-- Firebase SDK — loaded synchronously so it's ready before app code -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --green:#2D6A4F;--green-light:#D8F3DC;--green-mid:#52B788;
+    --pink:#E8A0BF;--pink-light:#FFF0F6;
+    --wood:#B08968;--wood-light:#F5EBE0;--wood-dark:#7F5539;
+    --anja:#8B5CF6;--anja-light:#EDE9FE;--anja-mid:#C4B5FD;
+    --can:#0EA5E9;--can-light:#E0F2FE;--can-mid:#7DD3FC;
+    --g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g400:#94A3B8;--g500:#64748B;--g700:#334155;--g900:#0F172A;
+    --radius:20px;--rsm:14px;
+  }
+  body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--wood-light);min-height:100vh;min-height:100dvh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;-webkit-appearance:none;cursor:pointer}
+
+  @keyframes confettiFall{0%{opacity:1;transform:translateY(0) rotate(0deg)}100%{opacity:0;transform:translateY(100vh) rotate(720deg)}}
+  @keyframes slideUp{from{opacity:0;transform:translateX(-50%) translateY(30px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(3600deg)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  @keyframes popIn{0%{transform:scale(0);opacity:0}60%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+  @keyframes badgeGlow{0%,100%{box-shadow:0 0 5px rgba(251,191,36,0.3)}50%{box-shadow:0 0 20px rgba(251,191,36,0.6)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+  .confetti-piece{position:fixed;top:-10px;pointer-events:none;z-index:9999}
+
+  .app{max-width:520px;margin:0 auto;padding-bottom:100px}
+
+  /* Header */
+  .header{background:linear-gradient(135deg,var(--green) 0%,#1B4332 50%,var(--wood-dark) 100%);padding:28px 20px 24px;color:#fff;position:sticky;top:0;z-index:100;box-shadow:0 4px 30px rgba(45,106,79,0.4)}
+  .header-inner{max-width:520px;margin:0 auto}
+  .header h1{font-size:24px;font-weight:900;letter-spacing:-0.5px}
+  .header-sub{font-size:13px;opacity:0.8;margin-top:2px}
+  .sync-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .sync-dot.online{background:#4ADE80}
+  .sync-dot.offline{background:#F87171;animation:pulse 1.5s infinite}
+
+  .pattern-border{height:6px;background:repeating-linear-gradient(90deg,var(--green) 0px,var(--green) 8px,var(--green-light) 8px,var(--green-light) 12px,var(--green-mid) 12px,var(--green-mid) 20px,var(--green-light) 20px,var(--green-light) 24px)}
+
+  .nav{display:flex;gap:4px;background:rgba(255,255,255,0.12);border-radius:14px;padding:4px;margin-top:16px}
+  .nav-tab{flex:1;padding:10px 4px;border-radius:11px;border:none;font-size:12px;font-weight:700;transition:all 0.25s;background:transparent;color:rgba(255,255,255,0.7)}
+  .nav-tab.active{background:#fff;color:var(--g900);box-shadow:0 2px 12px rgba(0,0,0,0.15)}
+
+  .content{padding:16px;animation:fadeIn 0.3s ease forwards}
+
+  .card{background:#fff;border-radius:var(--radius);padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04),0 4px 12px rgba(0,0,0,0.03);border:1px solid rgba(0,0,0,0.04);margin-bottom:14px;animation:fadeIn 0.4s ease forwards;position:relative;overflow:hidden}
+  .card-title{font-size:11px;font-weight:700;color:var(--g400);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px}
+  .gmundner{background-image:repeating-conic-gradient(var(--green-mid) 0% 25%,transparent 0% 50%);background-size:20px 20px;opacity:0.05;position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;border-radius:inherit}
+
+  .user-select{display:flex;gap:10px}
+  .user-btn{flex:1;padding:16px 12px;border-radius:var(--rsm);font-size:17px;font-weight:800;transition:all 0.25s ease;border:3px solid var(--g200);background:#fff;color:var(--g400);position:relative;overflow:hidden}
+  .user-btn::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:transparent;transition:background 0.25s}
+  .user-btn.a-anja{border-color:var(--anja);background:var(--anja-light);color:var(--anja);transform:scale(1.03);box-shadow:0 6px 20px rgba(139,92,246,0.2)}
+  .user-btn.a-anja::before{background:var(--anja)}
+  .user-btn.a-can{border-color:var(--can);background:var(--can-light);color:var(--can);transform:scale(1.03);box-shadow:0 6px 20px rgba(14,165,233,0.2)}
+  .user-btn.a-can::before{background:var(--can)}
+
+  .chore-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .chore-btn{padding:16px 6px 12px;border-radius:var(--rsm);border:2px solid var(--g100);background:var(--g50);text-align:center;position:relative;transition:all 0.2s ease}
+  .chore-btn:active{transform:scale(0.93)}
+  .chore-icon{font-size:32px;margin-bottom:6px;display:block}
+  .chore-label{font-size:11px;font-weight:600;color:var(--g700);line-height:1.3}
+  .chore-badge{position:absolute;top:4px;right:4px;min-width:22px;height:22px;border-radius:11px;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+  .streak{display:inline-flex;align-items:center;gap:3px;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--g900);color:#fff;padding:14px 24px;border-radius:18px;display:none;align-items:center;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,0.25);z-index:200;font-size:14px;font-weight:500;animation:slideUp 0.3s ease;max-width:90vw}
+  .toast.show{display:flex}
+  .toast .fun-msg{font-size:12px;opacity:0.7;display:block;margin-top:2px}
+  .undo-btn{background:rgba(255,255,255,0.15);border:none;color:#fff;flex-shrink:0;padding:6px 14px;border-radius:10px;font-weight:700;font-size:13px}
+
+  .fun-zone{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fun-btn{padding:18px 12px;border-radius:var(--radius);border:2px solid var(--g100);background:#fff;text-align:center;transition:all 0.25s}
+  .fun-btn:active{transform:scale(0.96)}
+  .fun-btn-icon{font-size:36px;margin-bottom:6px;display:block}
+  .fun-btn-label{font-size:13px;font-weight:700;color:var(--g700)}
+  .fun-btn-desc{font-size:11px;color:var(--g400);margin-top:2px}
+
+  .overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);z-index:300;display:none;align-items:center;justify-content:center}
+  .overlay.show{display:flex}
+  .modal{background:#fff;border-radius:28px;padding:30px;text-align:center;max-width:360px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.3);animation:popIn 0.4s ease}
+
+  .badge-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px}
+  .badge-item{padding:12px 6px;border-radius:14px;text-align:center;border:2px solid var(--g100);background:var(--g50);transition:all 0.25s}
+  .badge-item.unlocked{border-color:#FBBF24;background:#FFFBEB;animation:badgeGlow 2s ease infinite}
+  .badge-item.locked{opacity:0.4;filter:grayscale(1)}
+  .badge-icon{font-size:28px;display:block;margin-bottom:4px}
+  .badge-name{font-size:10px;font-weight:700;color:var(--g700)}
+
+  .nudge-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:28px;padding:40px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.3);z-index:400;display:none;animation:popIn 0.4s ease;max-width:320px;width:90%}
+  .nudge-popup.show{display:block}
+  .nudge-emoji{font-size:60px;animation:shake 0.5s ease infinite}
+
+  .fairness-meter{height:32px;border-radius:16px;overflow:hidden;position:relative;background:var(--g100);margin:12px 0}
+  .fm-anja{position:absolute;top:0;left:0;height:100%;background:linear-gradient(90deg,var(--anja),var(--anja-mid));transition:width 0.8s ease;border-radius:16px 0 0 16px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px}
+  .fm-can{position:absolute;top:0;right:0;height:100%;background:linear-gradient(270deg,var(--can),var(--can-mid));transition:width 0.8s ease;border-radius:0 16px 16px 0;display:flex;align-items:center;justify-content:flex-start;padding-left:8px}
+  .fm-label{font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,0.2)}
+  .fm-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:16px;z-index:2}
+
+  .bar-row{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+  .bar-label{font-size:12px;width:38px;font-weight:700}
+  .bar-track{flex:1;background:var(--g100);border-radius:8px;height:20px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:8px;transition:width 0.6s ease;display:flex;align-items:center;justify-content:flex-end;padding-right:8px}
+  .bar-val{font-size:11px;color:#fff;font-weight:800}
+
+  .heatmap{display:flex;gap:6px;align-items:flex-end}
+  .heatmap-col{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}
+  .heatmap-bar{width:100%;height:36px;border-radius:8px;transition:all 0.3s ease}
+
+  .history-entry{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--g100)}
+  .history-date{font-size:12px;font-weight:800;color:var(--green);padding:12px 0 6px}
+  .user-tag{font-size:11px;font-weight:700;padding:4px 12px;border-radius:10px}
+  .delete-btn{background:none;border:none;font-size:18px;color:var(--g200);padding:4px;transition:color 0.2s}
+  .delete-btn:hover{color:#EF4444}
+
+  .pill-group{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .pill{padding:8px 18px;border-radius:12px;border:2px solid var(--g100);font-size:13px;font-weight:600;background:#fff;color:var(--g500);transition:all 0.2s}
+  .pill.active{border-color:var(--green);background:var(--green-light);color:var(--green)}
+
+  .empty{text-align:center;padding:40px 20px;color:var(--g400)}
+  .empty-icon{font-size:48px;margin-bottom:12px;display:block}
+  .empty-text{font-size:15px;font-weight:600}
+
+  /* Setup screen */
+  .setup{max-width:420px;margin:60px auto;padding:24px;text-align:center}
+  .setup h1{font-size:48px;margin-bottom:12px}
+  .setup h2{font-size:22px;font-weight:800;color:var(--g900);margin-bottom:6px}
+  .setup p{font-size:14px;color:var(--g500);line-height:1.6;margin-bottom:20px}
+  .setup-input{width:100%;padding:14px 16px;border-radius:14px;border:2px solid var(--g200);font-size:14px;font-family:inherit;margin-bottom:8px;transition:border-color 0.2s}
+  .setup-input:focus{outline:none;border-color:var(--green)}
+  .setup-btn{width:100%;padding:16px;border-radius:16px;border:none;background:linear-gradient(135deg,var(--green),var(--green-mid));color:#fff;font-size:16px;font-weight:800;margin-top:8px;transition:transform 0.2s}
+  .setup-btn:hover{transform:scale(1.02)}
+  .setup-btn:disabled{opacity:0.5;cursor:not-allowed}
+  .setup-step{background:#fff;border-radius:var(--radius);padding:20px;text-align:left;margin-bottom:12px;border:1px solid var(--g100)}
+  .setup-step-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-size:13px;font-weight:800;margin-right:8px}
+  .setup-step-title{font-size:14px;font-weight:700;color:var(--g900);display:inline}
+  .setup-step p{font-size:13px;color:var(--g500);margin:8px 0 0 36px}
+  .setup-code{background:var(--g50);border:1px solid var(--g200);border-radius:8px;padding:8px 12px;font-family:monospace;font-size:12px;margin:8px 0 0 36px;word-break:break-all;color:var(--g700)}
+  .setup-link{color:var(--green);font-weight:600;text-decoration:underline}
+  .err-msg{color:#EF4444;font-size:13px;font-weight:600;margin-top:8px}
+
+  @media(max-width:380px){.chore-grid{grid-template-columns:1fr 1fr}.fun-zone{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="app" class="app"></div>
+
+<!-- Overlays -->
+<div class="overlay" id="wheelOverlay"><div class="modal">
+  <div style="font-size:18px;font-weight:800;color:var(--g900);margin-bottom:16px">🎡 Wer ist dran?</div>
+  <canvas id="wheelCanvas" width="240" height="240" style="width:240px;height:240px;margin:0 auto 16px;display:block"></canvas>
+  <div id="wheelResult" style="display:none;font-size:20px;font-weight:800;color:var(--green);padding:10px;border-radius:12px;background:var(--green-light);margin-top:12px"></div>
+  <button onclick="spinWheel()" id="wheelSpinBtn" style="background:linear-gradient(135deg,var(--green),var(--green-mid));color:#fff;border:none;padding:14px 40px;border-radius:16px;font-size:16px;font-weight:800;margin-top:12px">🎰 Drehen!</button>
+  <br><button onclick="closeModal('wheelOverlay')" style="background:none;border:none;font-size:14px;color:var(--g400);margin-top:12px;font-weight:600;padding:8px 20px">Schließen</button>
+</div></div>
+
+<div class="overlay" id="achievementModal"><div class="modal">
+  <div style="font-size:28px;margin-bottom:4px">🏆</div>
+  <div style="font-size:20px;font-weight:900;color:var(--g900)">Achievements</div>
+  <div style="font-size:13px;color:var(--g400);margin-top:2px" id="achievementCount"></div>
+  <div class="badge-grid" id="badgeGrid"></div>
+  <button onclick="closeModal('achievementModal')" style="background:none;border:none;font-size:14px;color:var(--g400);margin-top:16px;font-weight:600;padding:8px 20px">Schließen</button>
+</div></div>
+
+<div class="nudge-popup" id="nudgePopup">
+  <div class="nudge-emoji" id="nudgeEmoji">👈</div>
+  <div style="font-size:16px;font-weight:700;color:var(--g900);margin-top:12px" id="nudgeText"></div>
+  <div style="font-size:13px;color:var(--g400);margin-top:4px" id="nudgeSub"></div>
+  <button onclick="closeNudge()" style="background:var(--green);color:#fff;border:none;padding:12px 30px;border-radius:14px;font-size:14px;font-weight:700;margin-top:16px">Alles klar! 😅</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════
+const CHORES=[
+  {id:"dishwasher",label:"Geschirrspüler",icon:"🍽️"},
+  {id:"laundry_hang",label:"Wäsche aufgehängt",icon:"👕"},
+  {id:"laundry_wash",label:"Wäsche gewaschen",icon:"🧺"},
+  {id:"kitchen",label:"Küche geputzt",icon:"✨"},
+  {id:"vacuum",label:"Staubgesaugt",icon:"🧹"},
+  {id:"trash",label:"Müll raus",icon:"🗑️"},
+  {id:"bathroom",label:"Bad geputzt",icon:"🚿"},
+  {id:"cooking",label:"Gekocht",icon:"🍳"},
+  {id:"groceries",label:"Einkaufen",icon:"🛒"},
+  {id:"ironing",label:"Gebügelt",icon:"👔"},
+  {id:"mopping",label:"Gewischt",icon:"🧽"},
+  {id:"plants",label:"Pflanzen gegossen",icon:"🌱"},
+];
+const USERS=[
+  {id:"anja",name:"Anja",color:"#8B5CF6",light:"#EDE9FE",mid:"#C4B5FD"},
+  {id:"can",name:"Can",color:"#0EA5E9",light:"#E0F2FE",mid:"#7DD3FC"},
+];
+const FUN_MSGS=["Haushalt-Held! 💪","Sauberkeit ist sexy! 😏","Marie Kondo wäre stolz! ✨","Mega! 🌟","Haushalts-Ninja! 🥷","Chef*in! 👑","So wird das! 🎯","Teamwork! 🤝","Boom! Erledigt! 💥","Fleißbienchen! 🐝","Putzteufel! 😈","Profi-Level! 🏅"];
+const NUDGE_MSGS=[
+  {e:"👀",t:"Hast du den Geschirrspüler gesehen...?",s:"Er räumt sich leider nicht selbst aus!"},
+  {e:"🦥",t:"Faultier-Modus erkannt!",s:"Zeit für eine kleine Haushalts-Session!"},
+  {e:"👈",t:"Hey, du bist dran!",s:"Schau mal in die Küche..."},
+  {e:"🍕",t:"Nach getaner Arbeit...",s:"...schmeckt die Pizza doppelt so gut!"},
+  {e:"💪",t:"Du schaffst das!",s:"Nur eine kleine Aufgabe, versprochen!"},
+  {e:"🎵",t:"Putzen mit Musik!",s:"Pack die Playlist an und los geht's!"},
+  {e:"⏰",t:"Tick tock...",s:"Der Haushalt wartet auf niemanden!"},
+];
+const ACHIEVEMENTS=[
+  {id:"first",icon:"⭐",name:"Erster!",check:e=>e.length>=1},
+  {id:"ten",icon:"🔟",name:"10er Pack",check:e=>e.length>=10},
+  {id:"fifty",icon:"🏅",name:"Halb-Hundi",check:e=>e.length>=50},
+  {id:"hundred",icon:"💯",name:"100!",check:e=>e.length>=100},
+  {id:"allrounder",icon:"🌈",name:"Allrounder",check:e=>{const s=new Set(e.map(x=>x.choreId));return CHORES.every(c=>s.has(c.id))}},
+  {id:"streak3",icon:"🔥",name:"3-Tage-Streak",check:(e,u)=>getStreak(e,u)>=3},
+  {id:"streak7",icon:"🌟",name:"Wochen-Warrior",check:(e,u)=>getStreak(e,u)>=7},
+  {id:"early",icon:"🌅",name:"Frühaufsteher",check:e=>e.some(x=>new Date(x.timestamp).getHours()<8)},
+  {id:"night",icon:"🌙",name:"Nachteule",check:e=>e.some(x=>new Date(x.timestamp).getHours()>=22)},
+  {id:"speed5",icon:"⚡",name:"Blitz!",check:e=>{const d={};e.forEach(x=>{const k=new Date(x.timestamp).toDateString();d[k]=(d[k]||0)+1});return Object.values(d).some(v=>v>=5)}},
+  {id:"weekend",icon:"🎉",name:"Wochenend-Held",check:e=>e.some(x=>[0,6].includes(new Date(x.timestamp).getDay()))},
+  {id:"balance",icon:"⚖️",name:"Teamwork!",check:e=>{const a=e.filter(x=>x.userId==="anja").length;const c=e.filter(x=>x.userId==="can").length;return a>=20&&c>=20}},
+];
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let db = null;
+let dbRef = null;
+let isOnline = false;
+let state = {
+  entries: [],
+  activeUser: null,
+  view: "track",
+  undoEntry: null,
+  undoTimer: null,
+  historyFilter: "all",
+  statsPeriod: "week",
+  wheelSpinning: false,
+  firebaseConfig: null,
+  setupDone: false,
+};
+
+// Check if firebase config is saved locally OR passed via URL
+const CONF_KEY = "haushalt-firebase-config";
+try {
+  // 1. Check URL for shared config (Anja clicks link from Can)
+  const urlParams = new URLSearchParams(window.location.search);
+  const sharedConfig = urlParams.get('cfg');
+  if (sharedConfig) {
+    const decoded = JSON.parse(atob(sharedConfig));
+    if (decoded.apiKey && decoded.databaseURL && decoded.projectId) {
+      state.firebaseConfig = decoded;
+      state.setupDone = true;
+      localStorage.setItem(CONF_KEY, JSON.stringify(decoded));
+      // Clean URL so config isn't visible forever
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }
+  // 2. Check localStorage
+  if (!state.setupDone) {
+    const saved = localStorage.getItem(CONF_KEY);
+    if (saved) {
+      state.firebaseConfig = JSON.parse(saved);
+      state.setupDone = true;
+    }
+  }
+} catch {}
+
+// ═══════════════════════════════════════════════
+//  FIREBASE
+// ═══════════════════════════════════════════════
+function initFirebase(config) {
+  try {
+    if(typeof firebase === 'undefined' || !firebase.initializeApp){
+      console.warn("Firebase SDK not loaded yet");
+      setTimeout(()=>initFirebase(config), 200);
+      return false;
+    }
+    // Prevent double init
+    try { firebase.app(); } catch(e) { firebase.initializeApp(config); }
+    db = firebase.database();
+    dbRef = db.ref("haushalt/entries");
+
+    // Listen for real-time changes
+    dbRef.on("value", (snapshot) => {
+      isOnline = true;
+      const data = snapshot.val();
+      if (data) {
+        state.entries = Object.values(data).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      } else {
+        state.entries = [];
+      }
+      render();
+    });
+
+    // Connection state
+    db.ref(".info/connected").on("value", (snap) => {
+      isOnline = snap.val() === true;
+      render();
+    });
+
+    localStorage.setItem(CONF_KEY, JSON.stringify(config));
+    state.firebaseConfig = config;
+    state.setupDone = true;
+    return true;
+  } catch (err) {
+    console.error("Firebase init error:", err);
+    return false;
+  }
+}
+
+function fbPush(entry) {
+  if (dbRef) dbRef.child(entry.id).set(entry);
+}
+function fbRemove(id) {
+  if (dbRef) dbRef.child(id).remove();
+}
+function fbClear() {
+  if (dbRef) dbRef.remove();
+}
+
+// ═══════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════
+function formatDate(iso){return new Date(iso).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"})}
+function formatTime(iso){return new Date(iso).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}
+function isToday(iso){return new Date(iso).toDateString()===new Date().toDateString()}
+function isThisWeek(iso){const n=new Date(),d=new Date(iso),s=new Date(n);s.setDate(n.getDate()-((n.getDay()+6)%7));s.setHours(0,0,0,0);const e=new Date(s);e.setDate(s.getDate()+7);return d>=s&&d<e}
+function isThisMonth(iso){const d=new Date(iso),n=new Date();return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}
+function daysAgo(iso){const diff=Math.floor((new Date()-new Date(iso))/86400000);if(diff===0)return"Heute";if(diff===1)return"Gestern";return`Vor ${diff} Tagen`}
+function getStreak(entries,userId){
+  const ue=entries.filter(e=>e.userId===userId);if(!ue.length)return 0;
+  const dates=[...new Set(ue.map(e=>new Date(e.timestamp).toDateString()))].sort((a,b)=>new Date(b)-new Date(a));
+  let streak=0,check=new Date();
+  for(let i=0;i<365;i++){if(dates.includes(check.toDateString())){streak++;check.setDate(check.getDate()-1)}else if(i===0){check.setDate(check.getDate()-1);if(dates.includes(check.toDateString())){streak++;check.setDate(check.getDate()-1)}else break}else break}
+  return streak;
+}
+function rnd(arr){return arr[Math.floor(Math.random()*arr.length)]}
+
+// ═══════════════════════════════════════════════
+//  ACTIONS
+// ═══════════════════════════════════════════════
+function setView(v){state.view=v;render()}
+function setUser(id){state.activeUser=id;render()}
+function setHistoryFilter(f){state.historyFilter=f;render()}
+function setStatsPeriod(p){state.statsPeriod=p;render()}
+
+function addEntry(choreId){
+  if(!state.activeUser)return;
+  const entry={id:Date.now().toString(36)+Math.random().toString(36).substr(2,5),userId:state.activeUser,choreId,timestamp:new Date().toISOString()};
+  state.entries.unshift(entry);
+  fbPush(entry);
+  if(state.undoTimer)clearTimeout(state.undoTimer);
+  state.undoEntry=entry;
+  state.undoTimer=setTimeout(()=>{state.undoEntry=null;hideToast()},5000);
+  showConfetti();render();showToast(entry);
+}
+function undoLast(){
+  if(!state.undoEntry)return;
+  fbRemove(state.undoEntry.id);
+  state.entries=state.entries.filter(e=>e.id!==state.undoEntry.id);
+  state.undoEntry=null;if(state.undoTimer)clearTimeout(state.undoTimer);
+  hideToast();render();
+}
+function deleteEntry(id){if(confirm("Eintrag löschen?")){fbRemove(id);state.entries=state.entries.filter(e=>e.id!==id);render()}}
+function deleteAll(){if(confirm("Wirklich ALLE Daten löschen?")){fbClear();state.entries=[];render()}}
+
+// ═══════════════════════════════════════════════
+//  FUN FEATURES
+// ═══════════════════════════════════════════════
+function showConfetti(){
+  const c=["#2D6A4F","#52B788","#E8A0BF","#FBBF24","#8B5CF6","#0EA5E9"];
+  for(let i=0;i<25;i++){const el=document.createElement("div");el.className="confetti-piece";el.style.cssText=`left:${Math.random()*100}%;animation:confettiFall 1.8s ease-out ${Math.random()*0.4}s forwards;opacity:0;background:${c[i%6]};width:${5+Math.random()*7}px;height:${5+Math.random()*7}px;border-radius:${Math.random()>0.5?'50%':'2px'}`;document.body.appendChild(el);setTimeout(()=>el.remove(),2500)}
+}
+function showToast(entry){
+  const t=document.getElementById("toast");if(!t)return;
+  const ch=CHORES.find(c=>c.id===entry.choreId);
+  t.innerHTML=`<div><span>✅ ${ch?ch.icon:''} ${ch?ch.label:''}</span><span class="fun-msg">${rnd(FUN_MSGS)}</span></div><button class="undo-btn" onclick="undoLast()">Rückgängig</button>`;
+  t.classList.add("show");
+}
+function hideToast(){const t=document.getElementById("toast");if(t)t.classList.remove("show")}
+
+function closeModal(id){document.getElementById(id).classList.remove("show")}
+function openWheel(){document.getElementById("wheelOverlay").classList.add("show");drawWheel();document.getElementById("wheelResult").style.display="none";document.getElementById("wheelSpinBtn").disabled=false}
+
+function drawWheel(rot=0){
+  const cv=document.getElementById("wheelCanvas");if(!cv)return;
+  const ctx=cv.getContext("2d"),cx=120,cy=120,r=105,n=CHORES.length,arc=2*Math.PI/n;
+  const cols=["#2D6A4F","#52B788","#8B5CF6","#0EA5E9","#E8A0BF","#FBBF24","#B08968","#EF4444","#10B981","#6366F1","#F97316","#14B8A6"];
+  ctx.clearRect(0,0,240,240);ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);
+  CHORES.forEach((c,i)=>{ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,i*arc,(i+1)*arc);ctx.closePath();ctx.fillStyle=cols[i%12];ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();ctx.save();ctx.rotate(i*arc+arc/2);ctx.textAlign="center";ctx.font="18px serif";ctx.fillText(c.icon,r*0.65,6);ctx.restore()});
+  ctx.restore();ctx.beginPath();ctx.moveTo(cx+r+8,cy);ctx.lineTo(cx+r-8,cy-10);ctx.lineTo(cx+r-8,cy+10);ctx.closePath();ctx.fillStyle="#EF4444";ctx.fill();
+}
+function spinWheel(){
+  if(state.wheelSpinning)return;state.wheelSpinning=true;
+  document.getElementById("wheelSpinBtn").disabled=true;document.getElementById("wheelResult").style.display="none";
+  const target=Math.random()*Math.PI*2,total=Math.PI*2*8+target,dur=3000,start=Date.now();
+  (function anim(){const p=Math.min((Date.now()-start)/dur,1);drawWheel((1-Math.pow(1-p,4))*total);
+    if(p<1){requestAnimationFrame(anim)}else{state.wheelSpinning=false;const n=CHORES.length,arc=2*Math.PI/n,fa=total%(Math.PI*2),idx=Math.floor(((2*Math.PI-fa)%(2*Math.PI))/arc)%n;
+      const res=document.getElementById("wheelResult");res.innerHTML=`${rnd(USERS).name}: ${CHORES[idx].icon} ${CHORES[idx].label}`;res.style.display="block";document.getElementById("wheelSpinBtn").disabled=false}
+  })();
+}
+
+function openAchievements(){document.getElementById("achievementModal").classList.add("show");
+  let u=0,h='';ACHIEVEMENTS.forEach(a=>{const ok=a.check(state.entries,"anja")||a.check(state.entries,"can");if(ok)u++;h+=`<div class="badge-item ${ok?'unlocked':'locked'}"><span class="badge-icon">${a.icon}</span><div class="badge-name">${a.name}</div></div>`});
+  document.getElementById("badgeGrid").innerHTML=h;document.getElementById("achievementCount").textContent=`${u} / ${ACHIEVEMENTS.length} freigeschaltet`;
+}
+
+function sendNudge(){const m=rnd(NUDGE_MSGS);document.getElementById("nudgeEmoji").textContent=m.e;document.getElementById("nudgeText").textContent=m.t;document.getElementById("nudgeSub").textContent=m.s;document.getElementById("nudgePopup").classList.add("show")}
+function closeNudge(){document.getElementById("nudgePopup").classList.remove("show")}
+
+function shareWithPartner(){
+  if(!state.firebaseConfig) return;
+  const encoded = btoa(JSON.stringify(state.firebaseConfig));
+  const shareUrl = window.location.origin + window.location.pathname + '?cfg=' + encoded;
+
+  // Try native share first (mobile), then clipboard
+  if(navigator.share){
+    navigator.share({title:'🏠 Haushalt Tracker',text:'Hier ist unser Haushalt Tracker! Einfach Link öffnen und loslegen:',url:shareUrl}).catch(()=>{});
+  } else if(navigator.clipboard){
+    navigator.clipboard.writeText(shareUrl).then(()=>{
+      const el=document.getElementById('shareConfirm');if(el){el.style.display='block';setTimeout(()=>el.style.display='none',3000)}
+    });
+  } else {
+    prompt('Kopiere diesen Link und schick ihn an Anja:', shareUrl);
+  }
+}
+
+function randomChallenge(){
+  const c=rnd(CHORES),u=rnd(USERS);
+  const ch=[`${u.name} muss JETZT ${c.icon} ${c.label}!`,`Challenge: ${c.icon} ${c.label} in unter 5 Minuten!`,`Wer zuerst ${c.icon} ${c.label} schafft, darf die Serie aussuchen! 📺`,`${u.name}: ${c.icon} ${c.label} — mit Musik! 🎵`];
+  document.getElementById("nudgeEmoji").textContent="🎲";document.getElementById("nudgeText").textContent="Random Challenge!";document.getElementById("nudgeSub").textContent=rnd(ch);document.getElementById("nudgePopup").classList.add("show");
+}
+
+// ═══════════════════════════════════════════════
+//  SETUP SCREEN
+// ═══════════════════════════════════════════════
+function tryConnect(){
+  const apiKey=document.getElementById("s_apiKey").value.trim();
+  const dbUrl=document.getElementById("s_dbUrl").value.trim();
+  const projId=document.getElementById("s_projId").value.trim();
+  const errEl=document.getElementById("setupErr");
+
+  if(!apiKey||!dbUrl||!projId){errEl.textContent="Bitte alle 3 Felder ausfüllen!";return}
+
+  if(typeof firebase === 'undefined' || !firebase.initializeApp){
+    errEl.textContent="Firebase SDK lädt noch... bitte 2 Sekunden warten und nochmal klicken.";
+    return;
+  }
+  errEl.textContent="Verbinde...";
+  const config={apiKey, databaseURL:dbUrl, projectId:projId};
+  const ok=initFirebase(config);
+  if(!ok){errEl.textContent="Verbindung fehlgeschlagen. Bitte Daten prüfen."}
+}
+
+function resetSetup(){
+  localStorage.removeItem(CONF_KEY);
+  state.setupDone=false;state.firebaseConfig=null;
+  if(db){try{firebase.app().delete()}catch{}}
+  db=null;dbRef=null;isOnline=false;state.entries=[];
+  render();
+}
+
+function renderSetup(){
+  return `<div class="setup">
+    <h1>🏠</h1>
+    <h2>Haushalt Tracker</h2>
+    <p>Anja & Can — Einmalige Einrichtung<br>Damit eure Daten synchronisiert werden, brauchen wir ein kostenloses Firebase-Projekt.</p>
+
+    <div class="setup-step">
+      <span class="setup-step-num">1</span>
+      <span class="setup-step-title">Firebase Projekt erstellen</span>
+      <p>Geh auf <a href="https://console.firebase.google.com" target="_blank" class="setup-link">console.firebase.google.com</a> und klick <strong>"Projekt erstellen"</strong>. Nenne es z.B. "haushalt-tracker". Analytics kannst du abwählen.</p>
+    </div>
+
+    <div class="setup-step">
+      <span class="setup-step-num">2</span>
+      <span class="setup-step-title">Realtime Database aktivieren</span>
+      <p>Im linken Menü: <strong>Build → Realtime Database → Datenbank erstellen</strong>. Standort egal. Bei den Regeln <strong>"Im Testmodus starten"</strong> wählen.</p>
+    </div>
+
+    <div class="setup-step">
+      <span class="setup-step-num">3</span>
+      <span class="setup-step-title">Web-App hinzufügen</span>
+      <p>Projekteinstellungen (Zahnrad oben) → <strong>"App hinzufügen"</strong> → Web-Symbol <strong>&lt;/&gt;</strong> klicken. Name z.B. "Haushalt". Du bekommst dann einen Code-Block mit <strong>firebaseConfig</strong>. Daraus brauchst du 3 Werte:</p>
+    </div>
+
+    <div class="card" style="text-align:left;margin-top:16px;">
+      <div class="card-title">Firebase-Daten eingeben</div>
+      <label style="font-size:12px;font-weight:600;color:var(--g700);display:block;margin-bottom:4px;">API Key</label>
+      <input class="setup-input" id="s_apiKey" placeholder="AIzaSy..." autocomplete="off">
+      <label style="font-size:12px;font-weight:600;color:var(--g700);display:block;margin-bottom:4px;margin-top:8px;">Database URL</label>
+      <input class="setup-input" id="s_dbUrl" placeholder="https://haushalt-tracker-xxxxx-default-rtdb.europe-west1.firebasedatabase.app">
+      <label style="font-size:12px;font-weight:600;color:var(--g700);display:block;margin-bottom:4px;margin-top:8px;">Project ID</label>
+      <input class="setup-input" id="s_projId" placeholder="haushalt-tracker-xxxxx">
+      <div class="err-msg" id="setupErr"></div>
+      <button class="setup-btn" onclick="tryConnect()">🔗 Verbinden</button>
+    </div>
+
+    <p style="margin-top:16px;font-size:12px;color:var(--g400);">Nur du musst das einmal machen! Danach kannst du Anja einen Link schicken — sie öffnet ihn und ist sofort verbunden. Null Aufwand für sie! 🎉</p>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  MAIN RENDER
+// ═══════════════════════════════════════════════
+function render(){
+  const app=document.getElementById("app");
+  if(!state.setupDone){app.innerHTML=renderSetup();return}
+
+  const {entries,activeUser,view,historyFilter,statsPeriod}=state;
+  const todayA=entries.filter(e=>e.userId==="anja"&&isToday(e.timestamp)).length;
+  const todayC=entries.filter(e=>e.userId==="can"&&isToday(e.timestamp)).length;
+  const au=USERS.find(u=>u.id===activeUser);
+
+  let h=`
+  <div class="header"><div class="header-inner">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div>
+        <h1>🏠 Haushalt</h1>
+        <div class="header-sub"><span class="sync-dot ${isOnline?'online':'offline'}"></span>${isOnline?'Synchronisiert':'Offline'} · Anja & Can</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:11px;opacity:0.7;text-transform:uppercase;letter-spacing:1px">Heute</div>
+        <div style="font-size:16px;font-weight:800;margin-top:2px"><span style="color:#EDE9FE">${todayA}</span><span style="opacity:0.4;margin:0 5px">vs</span><span style="color:#E0F2FE">${todayC}</span></div>
+      </div>
+    </div>
+    <div class="nav">
+      ${[{id:"track",l:"✅ Track"},{id:"fun",l:"🎮 Spaß"},{id:"stats",l:"📊 Stats"},{id:"history",l:"📋 Verlauf"}].map(t=>`<button class="nav-tab ${view===t.id?'active':''}" onclick="setView('${t.id}')">${t.l}</button>`).join('')}
+    </div>
+  </div></div>
+  <div class="pattern-border"></div>
+  <div class="content">`;
+
+  // ═── TRACK ═──
+  if(view==="track"){
+    h+=`<div class="card"><div class="gmundner"></div><div class="card-title" style="position:relative">Wer hat's gemacht?</div><div class="user-select" style="position:relative">
+      ${USERS.map(u=>{const s=getStreak(entries,u.id);return`<button class="user-btn ${activeUser===u.id?'a-'+u.id:''}" onclick="setUser('${u.id}')"><span style="display:block">${u.name}</span>${s>0?`<div style="margin-top:6px"><span class="streak" style="background:${s>=7?'linear-gradient(135deg,#F59E0B,#EF4444)':s>=3?'#F59E0B':'var(--g400)'}">🔥 ${s}d</span></div>`:''}</button>`}).join('')}
+    </div></div>`;
+
+    if(activeUser){
+      h+=`<div class="card"><div class="card-title">Was wurde erledigt?</div><div class="chore-grid">`;
+      CHORES.forEach(c=>{const tc=entries.filter(e=>e.choreId===c.id&&e.userId===activeUser&&isToday(e.timestamp)).length;
+        h+=`<button class="chore-btn" onclick="addEntry('${c.id}')"><span class="chore-icon">${c.icon}</span><span class="chore-label">${c.label}</span>${tc>0?`<div class="chore-badge" style="background:${au.color}">${tc}</div>`:''}</button>`});
+      h+=`</div></div>`;
+    } else {
+      h+=`<div class="card"><div class="empty"><span class="empty-icon">👆</span><div class="empty-text">Wähle zuerst eine Person</div></div></div>`;
+    }
+  }
+
+  // ═── FUN ═──
+  if(view==="fun"){
+    const tA=entries.filter(e=>e.userId==="anja").length,tC=entries.filter(e=>e.userId==="can").length,tot=tA+tC;
+    const pA=tot>0?Math.round(tA/tot*100):50,pC=tot>0?100-pA:50;
+    h+=`<div class="card"><div class="gmundner"></div><div style="position:relative">
+      <div class="card-title">⚖️ Fairness-O-Meter</div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:13px;font-weight:700;color:var(--anja)">Anja ${pA}%</span><span style="font-size:13px;font-weight:700;color:var(--can)">Can ${pC}%</span></div>
+      <div class="fairness-meter"><div class="fm-anja" style="width:${pA}%">${pA>15?`<span class="fm-label">${tA}</span>`:''}</div><div class="fm-can" style="width:${pC}%">${pC>15?`<span class="fm-label">${tC}</span>`:''}</div><div class="fm-center">${Math.abs(pA-pC)<=10?'⚖️':'👑'}</div></div>
+      <div style="text-align:center;font-size:13px;font-weight:600;color:var(--g500);margin-top:8px">${Math.abs(pA-pC)<=10?'Perfekt ausgeglichen! 🎉':pA>pC?'Anja führt — Can, ran an die Arbeit! 😄':'Can führt — Anja, zeig was du kannst! 😄'}</div>
+    </div></div>`;
+
+    h+=`<div class="fun-zone">
+      <button class="fun-btn" onclick="openWheel()"><span class="fun-btn-icon">🎡</span><div class="fun-btn-label">Glücksrad</div><div class="fun-btn-desc">Wer macht was?</div></button>
+      <button class="fun-btn" onclick="openAchievements()"><span class="fun-btn-icon">🏆</span><div class="fun-btn-label">Achievements</div><div class="fun-btn-desc">${ACHIEVEMENTS.filter(a=>a.check(entries,"anja")||a.check(entries,"can")).length}/${ACHIEVEMENTS.length}</div></button>
+      <button class="fun-btn" onclick="sendNudge()"><span class="fun-btn-icon">👉</span><div class="fun-btn-label">Anstupsen</div><div class="fun-btn-desc">Liebevoller Reminder</div></button>
+      <button class="fun-btn" onclick="randomChallenge()"><span class="fun-btn-icon">🎲</span><div class="fun-btn-label">Challenge</div><div class="fun-btn-desc">Zufällige Aufgabe</div></button>
+    </div>`;
+
+    const wA=entries.filter(e=>e.userId==="anja"&&isThisWeek(e.timestamp)).length,wC=entries.filter(e=>e.userId==="can"&&isThisWeek(e.timestamp)).length;
+    h+=`<div class="card" style="margin-top:14px;text-align:center"><div class="gmundner"></div><div style="position:relative">
+      <div class="card-title">👑 MVP der Woche</div>
+      ${wA===0&&wC===0?'<div style="font-size:40px;margin:8px 0">🤷</div><div style="font-size:14px;color:var(--g400)">Noch niemand aktiv!</div>':
+        wA===wC?'<div style="font-size:48px;margin:8px 0">🤝</div><div style="font-size:18px;font-weight:800;color:var(--green)">Gleichstand!</div><div style="font-size:13px;color:var(--g400);margin-top:4px">Beide: '+wA+' Aufgaben</div>':
+        `<div style="font-size:48px;margin:8px 0;animation:float 3s ease infinite">${wA>wC?'💜':'💙'}</div><div style="font-size:22px;font-weight:900;color:${wA>wC?'var(--anja)':'var(--can)'};">${wA>wC?'Anja':'Can'}</div><div style="font-size:14px;color:var(--g400);margin-top:4px">${Math.max(wA,wC)} Aufgaben diese Woche!</div>`}
+    </div></div>`;
+
+    // Settings link
+    h+=`<div class="card" style="margin-top:14px;text-align:center"><div class="gmundner"></div><div style="position:relative">
+      <div class="card-title">📲 Mit Anja teilen</div>
+      <p style="font-size:13px;color:var(--g500);margin-bottom:12px">Schick Anja diesen Link — sie muss nichts einrichten!</p>
+      <button onclick="shareWithPartner()" style="background:linear-gradient(135deg,var(--green),var(--green-mid));color:#fff;border:none;padding:14px 28px;border-radius:16px;font-size:15px;font-weight:800;transition:transform 0.2s;width:100%">📤 Link kopieren & teilen</button>
+      <div id="shareConfirm" style="display:none;margin-top:10px;font-size:13px;font-weight:600;color:var(--green)">✅ Link kopiert!</div>
+    </div></div>`;
+    h+=`<div style="text-align:center;margin-top:10px"><button onclick="resetSetup()" style="background:none;border:1px solid var(--g200);color:var(--g400);padding:8px 20px;border-radius:12px;font-size:12px;font-weight:600">⚙️ Firebase zurücksetzen</button></div>`;
+  }
+
+  // ═── STATS ═──
+  if(view==="stats"){
+    h+=`<div class="pill-group">${[{id:"week",l:"Diese Woche"},{id:"month",l:"Dieser Monat"},{id:"all",l:"Gesamt"}].map(p=>`<button class="pill ${statsPeriod===p.id?'active':''}" onclick="setStatsPeriod('${p.id}')">${p.l}</button>`).join('')}</div>`;
+
+    let fe=entries;if(statsPeriod==="week")fe=entries.filter(e=>isThisWeek(e.timestamp));if(statsPeriod==="month")fe=entries.filter(e=>isThisMonth(e.timestamp));
+    const tA=fe.filter(e=>e.userId==="anja").length,tC=fe.filter(e=>e.userId==="can").length,tot=tA+tC;
+    const pA=tot>0?Math.round(tA/tot*100):0,pC=tot>0?Math.round(tC/tot*100):0;
+    const r=45,circ=2*Math.PI*r,aa=tot>0?(pA/100)*circ:0;
+
+    h+=`<div class="card"><div style="display:flex;align-items:center;gap:20px">
+      <div style="position:relative;width:120px;height:120px;flex-shrink:0"><svg viewBox="0 0 120 120" width="120" height="120">
+        ${tot>0?`<circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--can)" stroke-width="13" stroke-dasharray="${circ}" transform="rotate(-90 60 60)" opacity="0.85"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--anja)" stroke-width="13" stroke-dasharray="${aa} ${circ}" transform="rotate(-90 60 60)" opacity="0.85"/>`:`<circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--g200)" stroke-width="13"/>`}
+      </svg><div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center"><div style="font-size:22px;font-weight:900;color:var(--g900)">${tot}</div><div style="font-size:9px;color:var(--g400);font-weight:600;text-transform:uppercase;letter-spacing:1px">Gesamt</div></div></div>
+      <div style="flex:1"><div class="card-title" style="margin-bottom:12px">Übersicht</div>
+        ${USERS.map(u=>{const v=u.id==="anja"?tA:tC,p=u.id==="anja"?pA:pC,s=getStreak(entries,u.id);return`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><div style="width:12px;height:12px;border-radius:50%;background:${u.color}"></div><span style="font-size:14px;font-weight:700;color:var(--g700)">${u.name}</span><span style="font-size:13px;color:var(--g500)">${v}× (${p}%)</span>${s>0?`<span class="streak" style="background:${s>=7?'linear-gradient(135deg,#F59E0B,#EF4444)':s>=3?'#F59E0B':'var(--g400)'}">🔥 ${s}d</span>`:''}</div>`}).join('')}
+      </div>
+    </div></div>`;
+
+    // Heatmap
+    const days=["Mo","Di","Mi","Do","Fr","Sa","So"],now=new Date(),sow=new Date(now);sow.setDate(now.getDate()-((now.getDay()+6)%7));sow.setHours(0,0,0,0);
+    const dc=days.map((_,i)=>{const d=new Date(sow);d.setDate(sow.getDate()+i);return entries.filter(e=>new Date(e.timestamp).toDateString()===d.toDateString()).length});
+    const maxD=Math.max(...dc,1),cdi=(now.getDay()+6)%7;
+    h+=`<div class="card"><div class="card-title">📅 Wochenaktivität</div><div class="heatmap">${days.map((d,i)=>{const int=dc[i]/maxD,cur=i===cdi;return`<div class="heatmap-col"><div style="font-size:12px;font-weight:800;color:var(--g900)">${dc[i]}</div><div class="heatmap-bar" style="background:${dc[i]===0?'var(--g100)':`linear-gradient(180deg,rgba(45,106,79,${0.2+int*0.6}),rgba(82,183,136,${0.2+int*0.6}))`};border:2px solid ${cur?'var(--green)':'transparent'}"></div><div style="font-size:10px;color:${cur?'var(--green)':'var(--g400)'};font-weight:${cur?'800':'500'}">${d}</div></div>`}).join('')}</div></div>`;
+
+    // Per-chore
+    const cs={};CHORES.forEach(c=>{cs[c.id]={anja:0,can:0}});fe.forEach(e=>{if(cs[e.choreId])cs[e.choreId][e.userId]++});
+    const maxB=Math.max(...Object.values(cs).flatMap(s=>[s.anja,s.can]),1);
+    h+=`<div class="card"><div class="card-title">Aufgaben im Detail</div>`;
+    if(Object.values(cs).some(s=>s.anja>0||s.can>0)){
+      CHORES.forEach(c=>{const s=cs[c.id];if(s.anja===0&&s.can===0)return;
+        h+=`<div style="margin-bottom:14px"><div style="font-size:12px;color:var(--g500);margin-bottom:4px;font-weight:600">${c.icon} ${c.label}</div>${USERS.map(u=>{const v=s[u.id],p=(v/maxB)*100;return`<div class="bar-row"><span class="bar-label" style="color:${u.color}">${u.name}</span><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:linear-gradient(90deg,${u.color},${u.mid});${v>0?'min-width:22px;':''}">${v>0?`<span class="bar-val">${v}</span>`:''}</div></div></div>`}).join('')}</div>`});
+    } else h+=`<div class="empty"><span class="empty-icon">📭</span><div style="font-size:14px">Noch keine Daten</div></div>`;
+    h+=`</div>`;
+  }
+
+  // ═── HISTORY ═──
+  if(view==="history"){
+    h+=`<div class="pill-group">${[{id:"all",l:"Alle"},{id:"anja",l:"Anja"},{id:"can",l:"Can"}].map(f=>`<button class="pill ${historyFilter===f.id?'active':''}" onclick="setHistoryFilter('${f.id}')">${f.l}</button>`).join('')}</div>`;
+    const fe=entries.filter(e=>historyFilter==="all"||e.userId===historyFilter).slice(0,60);
+    h+=`<div class="card">`;
+    if(!fe.length)h+=`<div class="empty"><span class="empty-icon">📝</span><div class="empty-text">Noch keine Einträge</div></div>`;
+    else fe.forEach((entry,i)=>{const ch=CHORES.find(c=>c.id===entry.choreId),u=USERS.find(u=>u.id===entry.userId);if(!ch||!u)return;
+      const sd=i===0||formatDate(entry.timestamp)!==formatDate(fe[i-1].timestamp);
+      if(sd)h+=`<div class="history-date" ${i>0?'style="border-top:1px solid var(--g100);margin-top:4px"':''}>${daysAgo(entry.timestamp)} · ${formatDate(entry.timestamp)}</div>`;
+      h+=`<div class="history-entry"><span style="font-size:24px">${ch.icon}</span><div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--g700)">${ch.label}</div><div style="font-size:11px;color:var(--g400)">${formatTime(entry.timestamp)}</div></div><span class="user-tag" style="background:${u.light};color:${u.color}">${u.name}</span><button class="delete-btn" onclick="deleteEntry('${entry.id}')">×</button></div>`});
+    h+=`</div>`;
+    if(entries.length>0)h+=`<div style="margin-top:14px;text-align:center"><button onclick="deleteAll()" style="background:none;border:1px solid #FCA5A5;color:#EF4444;padding:10px 24px;border-radius:14px;font-size:13px;font-weight:700;cursor:pointer">🗑️ Alle Daten löschen</button></div>`;
+  }
+
+  h+=`</div><div class="toast" id="toast"></div>`;
+  app.innerHTML=h;
+}
+
+// ═══════════════════════════════════════════════
+//  INIT — wait for Firebase SDK to load
+// ═══════════════════════════════════════════════
+function startApp(){
+  if(state.setupDone && state.firebaseConfig){
+    if(typeof firebase !== 'undefined' && firebase.initializeApp){
+      initFirebase(state.firebaseConfig);
+    } else {
+      // Firebase SDK not yet loaded, retry
+      setTimeout(startApp, 100);
+    }
+  } else {
+    render();
+  }
+}
+
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', startApp);
+} else {
+  startApp();
+}
+</script>
+</body>
+</html>
